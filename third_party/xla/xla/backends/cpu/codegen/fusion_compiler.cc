@@ -21,7 +21,6 @@ limitations under the License.
 #include <string>
 #include <utility>
 
-#include "absl/base/config.h"  // IWYU pragma: keep
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
 #include "absl/status/status.h"
@@ -211,11 +210,6 @@ void AddScalarOptimizationPasses(mlir::OpPassManager& pm,
   // opportunities for LICM. This would not be necessary if LICM also moved
   // instructions over ifs.
   pm.addPass(mlir::createLoopInvariantCodeMotionPass());
-  // TODO(willfroom): Re-enable vectorization once b/431961172 is fixed.
-  // emitters::VectorizeLoadsAndStoresPassOptions vectorize_options;
-  // vectorize_options.target_type_ = "cpu";
-  // pm.addNestedPass<mlir::func::FuncOp>(
-  //     emitters::createVectorizeLoadsAndStoresPass(vectorize_options));
   pm.addPass(mlir::createCanonicalizerPass());
   pm.addPass(mlir::createCSEPass());
   pm.addNestedPass<mlir::func::FuncOp>(cpu::createAddLoopUnrollFlagsPass());
