@@ -790,6 +790,28 @@ bool FindContractionWithBias(const RemapperContext& ctx, int node_index,
       IsInPreserveSet(ctx, contraction_node_def))
     return false;
 
+  if (IsMatMul(*contraction_node_def) && NodeIsOnCpu(contraction_node_def)) {
+    // An empty dot product is zero, but the bias and any activation still
+    // have to run. Keep them separate from the CPU matmul in this case.
+    const auto& inputs =
+        ctx.graph_properties.GetInputProperties(contraction_node_def->name());
+    if (inputs.size() == 2) {
+      bool transpose_a, transpose_b;
+      if (!GetNodeAttr(*contraction_node_def, "transpose_a", &transpose_a).ok() ||
+          !GetNodeAttr(*contraction_node_def, "transpose_b", &transpose_b).ok()) {
+        return false;
+      }
+      const int lhs_k = transpose_a ? 0 : 1;
+      const int rhs_k = transpose_b ? 1 : 0;
+      const auto& lhs = inputs[0].shape();
+      const auto& rhs = inputs[1].shape();
+      if ((Rank(lhs) == 2 && lhs.dim(lhs_k).size() == 0) ||
+          (Rank(rhs) == 2 && rhs.dim(rhs_k).size() == 0)) {
+        return false;
+      }
+    }
+  }
+
   // Check that data type and data format are supported on assigned device.
   const ContractionWithBiasAdd pattern{contraction_node_view->node_index(),
                                        node_index, bias_port};
